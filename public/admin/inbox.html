@@ -150,8 +150,10 @@ const ACT_KO = {
   beach_swim: '해변수영', snorkel: '스노클링', freedive: '프리다이빙',
   surf: '서핑', scuba: '스쿠버다이빙', fishing: '낚시', mudflat: '해루질',
 };
-const actLabels = (rq) => ((rq && rq.context && rq.context.activities) || [])
-  .map(a => ACT_KO[a] || a);
+// context 는 사용자가 보낸 JSON 그대로다 — 배열·문자열만 받는다(다른 게 오면 여기서 던져 문의 목록 전체가 안 뜬다).
+const actLabels = (rq) => (Array.isArray(rq?.context?.activities) ? rq.context.activities : [])
+  .filter(a => typeof a === 'string')
+  .map(a => Object.hasOwn(ACT_KO, a) ? ACT_KO[a] : a);
 
 const RESOLUTIONS = [
   ['registered',     '등록함'],
@@ -165,7 +167,7 @@ let threads = [], requests = {}, selected = null;
 let mode = 'unread';
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) => (s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 function showErr(m) { const e = $('err'); e.textContent = m; e.style.display = m ? 'block' : 'none'; }
 
@@ -295,7 +297,9 @@ function renderDetail(t, msgs) {
 
   if (rq) {
     const c = rq.context || {};
-    const lat = c.lat, lon = c.lon;
+    // 🔴 [2026-12-29] 반드시 숫자로 바꿔 쓴다 — context 는 사용자가 보낸 JSON 그대로다. 숫자가 아니면 표시하지 않는다.
+    const num = (v) => (typeof v === 'number' || typeof v === 'string') ? Number(v) : NaN;
+    const lat = num(c.lat), lon = num(c.lon);
     html += '<div class="card" style="margin-top:10px">'
       + '<h3>스팟 요청 · ' + esc(rq.request_type) + ' · ' + kst(rq.created_at) + '</h3>'
       + '<div class="kv">' + esc(rq.content) + '</div>'
@@ -428,7 +432,7 @@ function renderSocialList() {
     '<div class="row' + (selected === 's' + r.id ? ' sel' : '') + '" data-sid="' + r.id + '">'
     + '<div class="top">'
     + (r.status === 'new' ? '<span class="badge">새 메시지</span>' : r.status === 'replied' ? '<span class="badge ok">답장함</span>' : '')
-    + '<span class="badge act">' + PLAT[r.platform] + ' ' + (KIND[r.kind] || r.kind) + '</span>'
+    + '<span class="badge act">' + esc(PLAT[r.platform] || r.platform) + ' ' + esc(KIND[r.kind] || r.kind) + '</span>'
     + (r.category ? '<span class="badge res">' + esc(CAT[r.category] || r.category) + '</span>' : '')
     + '<span class="time">' + ago(r.created_at) + '</span></div>'
     + '<div class="prev"><b>@' + esc(r.author_name || '?') + '</b> ' + esc(r.body || '') + '</div></div>'
@@ -451,10 +455,10 @@ function openSocial(id) {
     + '<button class="back" onclick="document.body.classList.remove(\'detail-open\')">← 목록</button>'
     + '<button class="back" id="skip" style="display:inline-block;margin-left:6px">'
     + (r.status === 'skipped' ? '되돌리기' : '건너뛰기') + '</button>'
-    + '<div class="card" style="margin-top:10px"><h3>' + PLAT[r.platform] + ' ' + (KIND[r.kind] || r.kind)
+    + '<div class="card" style="margin-top:10px"><h3>' + esc(PLAT[r.platform] || r.platform) + ' ' + esc(KIND[r.kind] || r.kind)
     + (r.category ? ' · ' + esc(CAT[r.category] || r.category) : '') + ' · ' + kst(r.created_at) + '</h3>'
     + (r.context ? '<div class="kv" style="color:var(--dim)">📝 원글: ' + esc(r.context) + '</div>' : '')
-    + (r.permalink ? '<div class="kv"><a target="_blank" rel="noopener" href="' + esc(r.permalink) + '">원문 열기 ↗</a></div>' : '')
+    + (/^https:\/\//i.test(r.permalink || '') ? '<div class="kv"><a target="_blank" rel="noopener" href="' + esc(r.permalink) + '">원문 열기 ↗</a></div>' : '')
     + (dmOld ? '<div class="kv" style="color:var(--warn)">⚠ 24시간 지난 DM — 인스타 정책상 답장이 거절될 수 있어요</div>' : '')
     + '</div>'
     + conv.map(m => '<div class="msg ' + (m.direction === 'out' ? 'operator' : 'user') + '"><div>'
