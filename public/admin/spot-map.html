@@ -658,7 +658,9 @@ function placeShopMarkers() {
   if (!showShops || !selectedSpot) return;
   allShops.filter(sh => sh.spot_id === selectedSpot.id && sh.lat != null && sh.lon != null)
     .forEach(sh => {
-      const km = sh.dive_shop_meta?.distance_km;
+      // [2026-12-29] 숫자로 바꿔 쓴다 — 외부에서 온 값이라 숫자가 아니면 표시하지 않는다.
+      const kmRaw = sh.dive_shop_meta?.distance_km;
+      const km = (typeof kmRaw === 'number' || typeof kmRaw === 'string') && Number.isFinite(parseFloat(kmRaw)) ? parseFloat(kmRaw) : null;
       const isSurf = sh.service_type === 'surf_shop';
       const el = document.createElement('div');
       el.style.cssText = `width:26px;height:26px;background:${isSurf ? '#EF6C00' : '#00838F'};`
@@ -1623,7 +1625,7 @@ function clearMarkers() {
 // ── 유틸 ─────────────────────────────────────────────────────────────────
 const round4 = n => Math.round(n * 10000) / 10000;
 const fmt    = n => n != null ? Number(n).toFixed(4) : '—';
-const escHtml = s => (s || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const escHtml = s => String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
 map.on('load', () => {
   loadData().catch(err => {
